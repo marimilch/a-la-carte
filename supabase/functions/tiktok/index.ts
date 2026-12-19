@@ -4,7 +4,7 @@
 // endpoint no longer includes the caption. The video page embeds it as JSON in
 // <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">, so we fetch that here.
 //
-// Deploy (see README): npx supabase functions deploy tiktok --no-verify-jwt --use-api
+// Deploy (see README): npx supabase functions deploy tiktok --remote=<project-ref> --no-verify-jwt --use-api
 // Access is checked below: only signed-in members (public.is_member()) may call it.
 
 const CORS = {

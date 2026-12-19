@@ -51,7 +51,7 @@ Only signed-in members can call it. Deploy it once (and again after changing it)
 
 ```sh
 npx supabase login
-npx supabase functions deploy tiktok --project-ref xxinbjlogwxvqjlfhtlo --no-verify-jwt --use-api
+npx supabase functions deploy tiktok --remote=xxinbjlogwxvqjlfhtlo --no-verify-jwt --use-api
 ```
 
 `--no-verify-jwt` is fine: the function checks the caller itself via `public.is_member()`.
