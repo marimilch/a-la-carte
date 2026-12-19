@@ -21,7 +21,7 @@ export async function uploadImage(file: File): Promise<string> {
 	canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 	const blob = await new Promise<Blob>((resolve, reject) =>
 		canvas.toBlob(
-			(b) => (b ? resolve(b) : reject(new Error('Could not process image'))),
+			(b) => (b ? resolve(b) : reject(new Error('Das Bild konnte nicht verarbeitet werden'))),
 			'image/jpeg',
 			0.82
 		)

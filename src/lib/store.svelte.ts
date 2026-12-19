@@ -141,7 +141,7 @@ function subscribe() {
 function check<T>(res: { data: T; error: { message: string } | null }): T {
 	if (res.error)
 		throw new Error(
-			app.online ? res.error.message : "You're offline. Try again once you have signal."
+			app.online ? res.error.message : 'Du bist offline. Versuch es nochmal, wenn du Empfang hast.'
 		);
 	return res.data;
 }

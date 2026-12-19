@@ -29,19 +29,19 @@
 
 <main class="page">
 	<header class="topbar">
-		<h1>Recipes</h1>
+		<h1>Rezepte</h1>
 		<span class="spacer"></span>
-		<a class="icon-btn" href={resolve('/import')} aria-label="Import from a note">
+		<a class="icon-btn" href={resolve('/import')} aria-label="Aus Notiz importieren">
 			<Icon name="paste" />
 		</a>
-		<a class="btn" href={resolve('/edit')}><Icon name="plus" size={20} /> New</a>
+		<a class="btn" href={resolve('/edit')}><Icon name="plus" size={20} /> Neu</a>
 	</header>
 
 	<InstallHint />
 
 	<div class="search">
 		<Icon name="search" size={20} />
-		<input type="search" placeholder="Search recipes or ingredients" bind:value={query} />
+		<input type="search" placeholder="Rezepte oder Zutaten suchen" bind:value={query} />
 	</div>
 
 	{#if tags.length || app.recipes.some((r) => r.favorite)}
@@ -50,7 +50,7 @@
 				class={['chip', { on: favoritesOnly }]}
 				onclick={() => (favoritesOnly = !favoritesOnly)}
 			>
-				♥ Favorites
+				♥ Favoriten
 			</button>
 			{#each tags as tag (tag)}
 				<button
@@ -66,18 +66,18 @@
 	{#if app.recipes.length === 0}
 		<div class="empty">
 			<p style="font-size: 3rem; margin: 0">🍲</p>
-			<h2>No recipes yet</h2>
-			<p>Add your first one, or paste one in from your Notes app.</p>
+			<h2>Noch keine Rezepte</h2>
+			<p>Legt das erste an oder fügt eins aus der Notizen-App ein.</p>
 			<div class="row" style="justify-content: center; max-width: 360px; margin: 1.5rem auto 0">
-				<a class="btn secondary" href={resolve('/import')}>Paste a note</a>
-				<a class="btn" href={resolve('/edit')}>New recipe</a>
+				<a class="btn secondary" href={resolve('/import')}>Notiz einfügen</a>
+				<a class="btn" href={resolve('/edit')}>Neues Rezept</a>
 			</div>
 			{#if app.online}
-				<button class="btn ghost" onclick={refreshAll}>Refresh</button>
+				<button class="btn ghost" onclick={refreshAll}>Aktualisieren</button>
 			{/if}
 		</div>
 	{:else if visible.length === 0}
-		<p class="empty">Nothing matches. Try another word.</p>
+		<p class="empty">Nichts gefunden. Probiert ein anderes Wort.</p>
 	{:else}
 		<ul class="grid">
 			{#each visible as r (r.id)}
@@ -94,7 +94,8 @@
 								{#if r.prep_minutes || r.cook_minutes}
 									{minutesLabel((r.prep_minutes ?? 0) + (r.cook_minutes ?? 0))} ·
 								{/if}
-								serves {r.servings}
+								{r.servings}
+								{r.servings === 1 ? 'Portion' : 'Portionen'}
 							</p>
 						</div>
 					</a>

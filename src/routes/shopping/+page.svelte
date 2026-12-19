@@ -42,19 +42,21 @@
 
 <main class="page">
 	<header class="topbar">
-		<h1>Shopping</h1>
+		<h1>Einkaufsliste</h1>
 	</header>
 
 	<form class="add" onsubmit={add}>
-		<input bind:value={text} placeholder="Add something, e.g. 2 l milk" enterkeyhint="done" />
-		<button class="icon-btn" aria-label="Add" disabled={!text.trim()}><Icon name="plus" /></button>
+		<input bind:value={text} placeholder="Etwas hinzufügen, z. B. 2 l Milch" enterkeyhint="done" />
+		<button class="icon-btn" aria-label="Hinzufügen" disabled={!text.trim()}>
+			<Icon name="plus" />
+		</button>
 	</form>
 
 	{#if app.shopping.length === 0}
 		<div class="empty">
 			<p style="font-size: 3rem; margin: 0">🧺</p>
-			<h2>Nothing to buy</h2>
-			<p>Add things here, or tap <b>Shop</b> on a recipe or your week plan.</p>
+			<h2>Nichts zu kaufen</h2>
+			<p>Hier eintragen oder bei einem Rezept auf <b>Einkaufen</b> tippen.</p>
 		</div>
 	{:else}
 		<ul class="items card">
@@ -71,24 +73,24 @@
 					<button
 						class="remove"
 						onclick={() => attempt(() => removeShoppingItems([item.id]))}
-						aria-label="Remove {item.name}"
+						aria-label="{item.name} entfernen"
 					>
 						<Icon name="x" size={16} />
 					</button>
 				</li>
 			{:else}
-				<li class="all-done muted">All done! 🎉</li>
+				<li class="all-done muted">Alles erledigt! 🎉</li>
 			{/each}
 		</ul>
 
 		{#if done.length}
 			<div class="done-head">
-				<h2>In the basket</h2>
+				<h2>Im Korb</h2>
 				<button
 					class="btn ghost"
 					onclick={() => attempt(() => removeShoppingItems(done.map((i) => i.id)))}
 				>
-					Clear
+					Leeren
 				</button>
 			</div>
 			<ul class="items card done">

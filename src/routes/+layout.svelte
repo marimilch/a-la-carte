@@ -26,16 +26,16 @@
 	<Login />
 {:else if app.member === false}
 	<main class="page empty">
-		<h1>Not on the guest list</h1>
+		<h1>Nicht auf der Gästeliste</h1>
 		<p>
-			You're signed in as <b>{app.session.user.email}</b>, but this address hasn't been added to the
-			app yet. Ask whoever set it up to add it in Supabase.
+			Du bist als <b>{app.session.user.email}</b> angemeldet, aber diese Adresse ist noch nicht für die
+			App freigeschaltet. Sie muss erst in Supabase eingetragen werden.
 		</p>
-		<button class="btn secondary" onclick={signOut}>Sign out</button>
+		<button class="btn secondary" onclick={signOut}>Abmelden</button>
 	</main>
 {:else}
 	{#if !app.online}
-		<div class="offline">Offline: showing your saved copy</div>
+		<div class="offline">Offline: gespeicherte Kopie</div>
 	{/if}
 	{@render children()}
 	{#if page.route.id !== '/cook'}<TabBar />{/if}

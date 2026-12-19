@@ -15,7 +15,7 @@
 		class="icon-btn"
 		onclick={() => (value = Math.max(min, value - 1))}
 		disabled={value <= min}
-		aria-label="Fewer"
+		aria-label="Weniger"
 	>
 		<Icon name="minus" size={18} />
 	</button>
@@ -25,7 +25,7 @@
 		class="icon-btn"
 		onclick={() => (value = Math.min(max, value + 1))}
 		disabled={value >= max}
-		aria-label="More"
+		aria-label="Mehr"
 	>
 		<Icon name="plus" size={18} />
 	</button>

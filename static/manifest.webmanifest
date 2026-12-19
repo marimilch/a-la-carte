@@ -1,9 +1,10 @@
 {
 	"name": "à la carte",
 	"short_name": "à la carte",
-	"description": "Our recipes, meal plan and shopping list",
+	"description": "Unsere Rezepte, Wochenplan und Einkaufsliste",
 	"start_url": "./",
 	"scope": "./",
+	"lang": "de",
 	"display": "standalone",
 	"background_color": "#FBF6EE",
 	"theme_color": "#FBF6EE",

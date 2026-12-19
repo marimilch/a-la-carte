@@ -16,7 +16,7 @@ const SECTION_PATTERNS: [RegExp, 'ingredients' | 'steps' | 'notes'][] = [
 ];
 
 const BULLET = /^\s*(?:[-*•·◦▪–]|\d+[.)]|\[[ x]\])\s+/;
-const STEP_NUMBER = /^\s*(?:step\s*)?\d+[.):]\s*/i;
+const STEP_NUMBER = /^\s*(?:step|schritt)?\s*\d+[.):]\s*/i;
 
 function sectionOf(line: string) {
 	const t = line
@@ -52,7 +52,7 @@ function looksLikeIngredient(line: string) {
 export function parseNote(text: string): RecipeDraft & { extraNotes: string } {
 	const lines = text.replace(/\r/g, '').split('\n');
 	const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
-	const title = (nonEmpty[0] ?? 'Untitled').replace(/^#+\s*/, '');
+	const title = (nonEmpty[0] ?? 'Ohne Titel').replace(/^#+\s*/, '');
 
 	const ingredients: string[] = [];
 	const steps: string[] = [];

@@ -53,7 +53,7 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		if (!title.trim()) return notify('Give it a name first', true);
+		if (!title.trim()) return notify('Bitte zuerst einen Namen eingeben', true);
 		saving = true;
 		const draft: RecipeDraft = {
 			title: title.trim(),
@@ -88,15 +88,19 @@
 			);
 			for (const p of stale) void deleteImage(p).catch(() => {});
 			sessionStorage.removeItem('alc:import');
-			notify('Saved');
+			notify('Gespeichert');
 			await goto(resolve(`/recipe?id=${saved.id}`), { replaceState: true });
 		}
 		saving = false;
 	}
 
 	async function remove() {
-		if (!existing || !confirm(`Delete "${existing.title}"? This can't be undone.`)) return;
-		const ok = await attempt(() => deleteRecipe(existing), 'Deleted');
+		if (
+			!existing ||
+			!confirm(`„${existing.title}“ löschen? Das lässt sich nicht rückgängig machen.`)
+		)
+			return;
+		const ok = await attempt(() => deleteRecipe(existing), 'Gelöscht');
 		if (ok !== undefined) await goto(resolve('/'), { replaceState: true });
 	}
 
@@ -108,18 +112,18 @@
 
 <main class="page">
 	<header class="topbar">
-		<button class="icon-btn" onclick={cancel} aria-label="Cancel"><Icon name="x" /></button>
-		<h2>{existing ? 'Edit recipe' : 'New recipe'}</h2>
+		<button class="icon-btn" onclick={cancel} aria-label="Abbrechen"><Icon name="x" /></button>
+		<h2>{existing ? 'Rezept bearbeiten' : 'Neues Rezept'}</h2>
 		<span class="spacer"></span>
 		<button class="btn" form="recipe-form" disabled={saving || uploading}>
-			{saving ? 'Saving…' : 'Save'}
+			{saving ? 'Speichern …' : 'Speichern'}
 		</button>
 	</header>
 
 	{#if imported}
 		<p class="card notice">
-			Imported from your note. Check that the ingredients and steps ended up in the right boxes,
-			then save.
+			Aus deiner Notiz importiert. Prüf kurz, ob Zutaten und Schritte im richtigen Feld gelandet
+			sind, und speichere dann.
 		</p>
 	{/if}
 
@@ -130,84 +134,85 @@
 		>
 			<input type="file" accept="image/*" onchange={pickPhoto} class="sr-only" />
 			{#if uploading}
-				<span class="photo-label">Uploading…</span>
+				<span class="photo-label">Wird hochgeladen …</span>
 			{:else}
 				<span class="photo-label">
 					<Icon name="camera" size={20} />
-					{imagePath ? 'Change photo' : 'Add a photo'}
+					{imagePath ? 'Foto ändern' : 'Foto hinzufügen'}
 				</span>
 			{/if}
 		</label>
 		{#if imagePath}
 			<button type="button" class="btn ghost remove-photo" onclick={() => (imagePath = null)}>
-				Remove photo
+				Foto entfernen
 			</button>
 		{/if}
 
 		<div class="field">
 			<label for="title">Name</label>
-			<input id="title" bind:value={title} placeholder="Grandma's lasagne" required />
+			<input id="title" bind:value={title} placeholder="Omas Lasagne" required />
 		</div>
 
 		<div class="row">
 			<div class="field">
-				<label for="servings">Servings</label>
+				<label for="servings">Portionen</label>
 				<input id="servings" type="number" inputmode="numeric" min="1" bind:value={servings} />
 			</div>
 			<div class="field">
-				<label for="prep">Prep (min)</label>
+				<label for="prep">Vorb. (Min.)</label>
 				<input id="prep" type="number" inputmode="numeric" min="0" bind:value={prep} />
 			</div>
 			<div class="field">
-				<label for="cook">Cook (min)</label>
+				<label for="cook">Kochen (Min.)</label>
 				<input id="cook" type="number" inputmode="numeric" min="0" bind:value={cook} />
 			</div>
 		</div>
 
 		<div class="field">
-			<label for="ingredients">Ingredients</label>
+			<label for="ingredients">Zutaten</label>
 			<textarea
 				id="ingredients"
 				rows="9"
 				bind:value={ingredients}
-				placeholder={'One per line, amount first:\n200 g spaghetti\n2 cloves garlic\n1½ tbsp olive oil\nSauce:\n400 g tomatoes'}
+				placeholder={'Eine pro Zeile, Menge zuerst:\n200 g Spaghetti\n2 Zehen Knoblauch\n1½ EL Olivenöl\nSoße:\n400 g Tomaten'}
 			></textarea>
 			<p class="help muted">
-				Put the amount first so it can be scaled. A line ending in “:” becomes a heading.
+				Menge zuerst, damit sie umgerechnet werden kann. Eine Zeile mit „:“ am Ende wird zur
+				Überschrift.
 			</p>
 		</div>
 
 		<div class="field">
-			<label for="steps">Steps</label>
+			<label for="steps">Zubereitung</label>
 			<textarea
 				id="steps"
 				rows="10"
 				bind:value={steps}
-				placeholder={'Leave an empty line between steps.\n\nBoil the pasta in salted water.\n\nMeanwhile, fry the garlic…'}
+				placeholder={'Zwischen den Schritten eine Leerzeile lassen.\n\nNudeln in Salzwasser kochen.\n\nIn der Zwischenzeit den Knoblauch anbraten …'}
 			></textarea>
 		</div>
 
 		<div class="field">
-			<label for="description">Description <span class="muted">(optional)</span></label>
+			<label for="description">Beschreibung <span class="muted">(optional)</span></label>
 			<textarea
 				id="description"
 				rows="2"
 				bind:value={description}
-				placeholder="Where it's from, what it goes with…"></textarea>
+				placeholder="Woher es kommt, wozu es passt …"></textarea>
 		</div>
 
 		<div class="field">
-			<label for="tags">Tags <span class="muted">(comma separated)</span></label>
+			<label for="tags">Tags <span class="muted">(mit Komma getrennt)</span></label>
 			<input
 				id="tags"
 				bind:value={tags}
-				placeholder="pasta, weeknight, vegetarian"
+				placeholder="pasta, schnell, vegetarisch"
 				autocapitalize="none"
 			/>
 		</div>
 
 		<div class="field">
-			<label for="source">Source link <span class="muted">(optional)</span></label>
+			<label for="source">Link zur Quelle <span class="muted">(optional)</span></label>
 			<input
 				id="source"
 				type="url"
@@ -219,20 +224,20 @@
 
 		{#if imported}
 			<div class="field">
-				<label for="extra">Notes from the original</label>
+				<label for="extra">Notizen aus dem Original</label>
 				<textarea id="extra" rows="3" bind:value={extraNotes}></textarea>
-				<p class="help muted">Saved as a note on the recipe.</p>
+				<p class="help muted">Wird als Notiz zum Rezept gespeichert.</p>
 			</div>
 		{/if}
 
 		<button class="btn block" disabled={saving || uploading}>
-			{saving ? 'Saving…' : 'Save recipe'}
+			{saving ? 'Speichern …' : 'Rezept speichern'}
 		</button>
 	</form>
 
 	{#if existing}
 		<button class="btn danger block delete" onclick={remove}>
-			<Icon name="trash" size={18} /> Delete recipe
+			<Icon name="trash" size={18} /> Rezept löschen
 		</button>
 	{/if}
 </main>

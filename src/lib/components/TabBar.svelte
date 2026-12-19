@@ -8,14 +8,14 @@
 	const tabs = $derived([
 		{
 			href: resolve('/'),
-			label: 'Recipes',
+			label: 'Rezepte',
 			icon: 'book' as const,
 			match: ['/', '/recipe', '/edit', '/import']
 		},
-		{ href: resolve('/plan'), label: 'This week', icon: 'calendar' as const, match: ['/plan'] },
+		{ href: resolve('/plan'), label: 'Woche', icon: 'calendar' as const, match: ['/plan'] },
 		{
 			href: resolve('/shopping'),
-			label: 'Shopping',
+			label: 'Einkauf',
 			icon: 'cart' as const,
 			match: ['/shopping'],
 			badge: unchecked

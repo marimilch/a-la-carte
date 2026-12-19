@@ -15,13 +15,14 @@
 {#if isIos && !installed && !dismissed}
 	<aside class="card">
 		<div>
-			<strong>Put it on your Home Screen</strong>
+			<strong>Auf den Home-Bildschirm legen</strong>
 			<p>
-				Tap <span class="share"><Icon name="share" size={16} /></span> <b>Share</b> below, then
-				<b>Add to Home Screen</b>. It'll open like a real app and work offline.
+				Unten auf <span class="share"><Icon name="share" size={16} /></span> <b>Teilen</b> tippen,
+				dann
+				<b>Zum Home-Bildschirm</b>. Dann öffnet sie sich wie eine echte App und geht auch offline.
 			</p>
 		</div>
-		<button class="icon-btn" onclick={dismiss} aria-label="Dismiss">
+		<button class="icon-btn" onclick={dismiss} aria-label="Ausblenden">
 			<Icon name="x" size={18} />
 		</button>
 	</aside>

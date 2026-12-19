@@ -24,33 +24,36 @@
 
 <main class="page">
 	<header class="topbar">
-		<a class="icon-btn" href={resolve('/')} aria-label="Back"><Icon name="back" /></a>
-		<h2>Paste a recipe</h2>
+		<a class="icon-btn" href={resolve('/')} aria-label="Zurück"><Icon name="back" /></a>
+		<h2>Rezept einfügen</h2>
 	</header>
 
 	<ol class="how muted">
-		<li>In <b>Notes</b>, open a recipe, tap the text, then <b>Select All</b> and <b>Copy</b>.</li>
-		<li>Come back here and paste it below.</li>
-		<li>Check the result and save. Repeat for the next one.</li>
+		<li>
+			In <b>Notizen</b> ein Rezept öffnen, auf den Text tippen, dann <b>Alles auswählen</b> und
+			<b>Kopieren</b>.
+		</li>
+		<li>Hierher zurückkommen und unten einfügen.</li>
+		<li>Ergebnis prüfen und speichern. Dann das nächste.</li>
 	</ol>
 
 	<button class="btn secondary block" onclick={pasteFromClipboard}>
-		<Icon name="paste" size={20} /> Paste from clipboard
+		<Icon name="paste" size={20} /> Aus Zwischenablage einfügen
 	</button>
 
-	<textarea rows="10" bind:value={text} placeholder="…or paste here"></textarea>
+	<textarea rows="10" bind:value={text} placeholder="… oder hier einfügen"></textarea>
 
 	{#if preview}
 		<div class="card preview">
 			<h3>{preview.title}</h3>
 			<p class="muted">
-				{preview.ingredients.length} ingredients · {preview.steps.length} steps · serves {preview.servings}
+				{preview.ingredients.length} Zutaten · {preview.steps.length} Schritte · {preview.servings} Portionen
 			</p>
 			{#if preview.ingredients.length === 0}
-				<p class="warn">No ingredients found. You can sort them out on the next screen.</p>
+				<p class="warn">Keine Zutaten gefunden. Du kannst sie im nächsten Schritt einsortieren.</p>
 			{/if}
 		</div>
-		<button class="btn block" onclick={next}>Continue <Icon name="next" size={20} /></button>
+		<button class="btn block" onclick={next}>Weiter <Icon name="next" size={20} /></button>
 	{/if}
 </main>
 

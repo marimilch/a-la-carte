@@ -24,10 +24,10 @@
 
 	const isThisWeek = $derived(isoDay(start) === isoDay(weekStart(new Date())));
 	const weekTitle = $derived.by(() => {
-		if (isThisWeek) return 'This week';
-		if (isoDay(start) === isoDay(addDays(weekStart(new Date()), 7))) return 'Next week';
-		if (isoDay(start) === isoDay(addDays(weekStart(new Date()), -7))) return 'Last week';
-		return `Week of ${start.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+		if (isThisWeek) return 'Diese Woche';
+		if (isoDay(start) === isoDay(addDays(weekStart(new Date()), 7))) return 'Nächste Woche';
+		if (isoDay(start) === isoDay(addDays(weekStart(new Date()), -7))) return 'Letzte Woche';
+		return `Woche ab ${start.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
 	});
 
 	let pickerDay = $state<string | null>(null);
@@ -63,7 +63,7 @@
 		if (!entries.length) return;
 		await attempt(
 			() => addRecipesToList(entries),
-			`Ingredients for ${entries.length} meal${entries.length === 1 ? '' : 's'} added`
+			`Zutaten für ${entries.length} ${entries.length === 1 ? 'Gericht' : 'Gerichte'} hinzugefügt`
 		);
 	}
 </script>
@@ -73,19 +73,19 @@
 		<button
 			class="icon-btn"
 			onclick={() => (start = addDays(start, -7))}
-			aria-label="Previous week"
+			aria-label="Vorherige Woche"
 		>
 			<Icon name="back" />
 		</button>
 		<h1 class="week">{weekTitle}</h1>
-		<button class="icon-btn" onclick={() => (start = addDays(start, 7))} aria-label="Next week">
+		<button class="icon-btn" onclick={() => (start = addDays(start, 7))} aria-label="Nächste Woche">
 			<Icon name="next" />
 		</button>
 	</header>
 
 	{#if !isThisWeek}
 		<button class="btn ghost today" onclick={() => (start = weekStart(new Date()))}>
-			Back to this week
+			Zurück zu dieser Woche
 		</button>
 	{/if}
 
@@ -95,10 +95,10 @@
 			<li class={{ today: day === today, past: day < today }}>
 				<div class="day-head">
 					<h2>
-						{dayLabel(day, 'short')}{#if day === today}<span class="badge">today</span>{/if}
+						{dayLabel(day, 'short')}{#if day === today}<span class="badge">heute</span>{/if}
 					</h2>
 					<button class="btn ghost add" onclick={() => openPicker(day)}>
-						<Icon name="plus" size={18} /> Add
+						<Icon name="plus" size={18} /> Hinzufügen
 					</button>
 				</div>
 				{#each entries as entry (entry.id)}
@@ -116,25 +116,25 @@
 								<button
 									class="mini"
 									onclick={() => changeServings(entry, -1)}
-									aria-label="Fewer servings"
+									aria-label="Weniger Portionen"
 								>
 									<Icon name="minus" size={14} />
 								</button>
-								<span class="servings" title="servings">
+								<span class="servings" title="Portionen">
 									<Icon name="users" size={14} />
 									{entry.servings}
 								</span>
 								<button
 									class="mini"
 									onclick={() => changeServings(entry, 1)}
-									aria-label="More servings"
+									aria-label="Mehr Portionen"
 								>
 									<Icon name="plus" size={14} />
 								</button>
 								<button
 									class="mini"
 									onclick={() => attempt(() => removeFromPlan(entry))}
-									aria-label="Remove from plan"
+									aria-label="Aus dem Plan entfernen"
 								>
 									<Icon name="x" size={14} />
 								</button>
@@ -149,16 +149,13 @@
 	{#if weekEntries.length}
 		<button class="btn block" onclick={shopWeek}>
 			<Icon name="cart" size={20} />
-			{isThisWeek ? 'Add the rest of the week to shopping' : 'Add this week to shopping'}
+			{isThisWeek ? 'Restliche Woche auf die Einkaufsliste' : 'Diese Woche auf die Einkaufsliste'}
 		</button>
 	{/if}
 </main>
 
-<Sheet
-	bind:open={pickerOpen}
-	title={pickerDay ? `What's for ${dayLabel(pickerDay).toLowerCase()}?` : ''}
->
-	<input type="search" placeholder="Search recipes" bind:value={query} />
+<Sheet bind:open={pickerOpen} title={pickerDay ? `${dayLabel(pickerDay)}: Was gibt’s?` : ''}>
+	<input type="search" placeholder="Rezepte suchen" bind:value={query} />
 	<ul class="choices">
 		{#each choices as r (r.id)}
 			<li>
@@ -167,7 +164,7 @@
 				</button>
 			</li>
 		{:else}
-			<li class="muted" style="padding: 1rem 0">No recipes found.</li>
+			<li class="muted" style="padding: 1rem 0">Keine Rezepte gefunden.</li>
 		{/each}
 	</ul>
 </Sheet>

@@ -34,16 +34,16 @@ export function dayLabel(iso: string, style: 'long' | 'short' = 'long'): string 
 	const today = isoDay(new Date());
 	const tomorrow = isoDay(addDays(new Date(), 1));
 	if (style === 'long') {
-		if (iso === today) return 'Today';
-		if (iso === tomorrow) return 'Tomorrow';
+		if (iso === today) return 'Heute';
+		if (iso === tomorrow) return 'Morgen';
 	}
-	return d.toLocaleDateString(undefined, { weekday: style, day: 'numeric', month: 'short' });
+	return d.toLocaleDateString('de-DE', { weekday: style, day: 'numeric', month: 'short' });
 }
 
 export function minutesLabel(min: number | null | undefined): string {
 	if (!min) return '';
-	if (min < 60) return `${min} min`;
+	if (min < 60) return `${min} Min.`;
 	const h = Math.floor(min / 60);
 	const m = min % 60;
-	return m ? `${h} h ${m} min` : `${h} h`;
+	return m ? `${h} Std. ${m} Min.` : `${h} Std.`;
 }

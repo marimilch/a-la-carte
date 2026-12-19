@@ -27,7 +27,7 @@
 				.name.toLowerCase()
 				.split(/[\s,()]+/)
 				.filter((w) => w.length > 3);
-			return words.some((w) => text.includes(w.replace(/(es|s)$/, '')));
+			return words.some((w) => text.includes(w.replace(/(en|es|n|s|e)$/, '')));
 		});
 	}
 
@@ -70,21 +70,30 @@
 />
 
 {#if !recipe}
-	<main class="page empty"><a class="btn secondary" href={resolve('/')}>Back to recipes</a></main>
+	<main class="page empty">
+		<a class="btn secondary" href={resolve('/')}>Zurück zu den Rezepten</a>
+	</main>
 {:else}
 	<div class="cook" ontouchstart={touchStart} ontouchend={touchEnd} role="presentation">
 		<header>
-			<a class="icon-btn" href={resolve(`/recipe?id=${recipe.id}`)} aria-label="Close cook mode">
+			<a
+				class="icon-btn"
+				href={resolve(`/recipe?id=${recipe.id}`)}
+				aria-label="Kochmodus schließen"
+			>
 				<Icon name="x" />
 			</a>
 			<div class="title">
 				<strong>{recipe.title}</strong>
-				<span class="muted">{servings} servings{awake ? ' · screen stays on' : ''}</span>
+				<span class="muted">
+					{servings}
+					{servings === 1 ? 'Portion' : 'Portionen'}{awake ? ' · Display bleibt an' : ''}
+				</span>
 			</div>
 			<button
 				class={['icon-btn', { on: showIngredients }]}
 				onclick={() => (showIngredients = !showIngredients)}
-				aria-label="Show ingredients"
+				aria-label="Zutaten anzeigen"
 			>
 				<Icon name="book" />
 			</button>
@@ -94,7 +103,7 @@
 
 		<main>
 			{#if showIngredients || index === 0}
-				<h2>{index === 0 ? 'Get everything ready' : 'Ingredients'}</h2>
+				<h2>{index === 0 ? 'Alles bereitlegen' : 'Zutaten'}</h2>
 				<ul class="gather">
 					{#each ingredients as line, i (i)}
 						{#if isHeading(line)}
@@ -112,7 +121,7 @@
 					{/each}
 				</ul>
 			{:else if index <= steps.length}
-				<p class="step-no">Step {index} of {steps.length}</p>
+				<p class="step-no">Schritt {index} von {steps.length}</p>
 				<p class="step">{steps[index - 1]}</p>
 				{const uses = $derived(mentioned(steps[index - 1]))}
 				{#if uses.length}
@@ -125,16 +134,16 @@
 			{:else}
 				<div class="done-screen">
 					<p class="big">🍽️</p>
-					<h2>Bon appétit!</h2>
-					<p class="muted">Anything to remember for next time?</p>
-					<a class="btn" href={resolve(`/recipe?id=${recipe.id}`)}>Add a note</a>
+					<h2>Guten Appetit!</h2>
+					<p class="muted">Etwas, das ihr euch fürs nächste Mal merken wollt?</p>
+					<a class="btn" href={resolve(`/recipe?id=${recipe.id}`)}>Notiz hinzufügen</a>
 				</div>
 			{/if}
 		</main>
 
 		<footer>
 			<button class="btn secondary" onclick={() => go(-1)} disabled={index === 0}>
-				<Icon name="back" /> Back
+				<Icon name="back" /> Zurück
 			</button>
 			{#if index <= steps.length}
 				<button
@@ -144,7 +153,7 @@
 						go(1);
 					}}
 				>
-					{index === 0 ? 'Start cooking' : index === steps.length ? 'Finish' : 'Next'}
+					{index === 0 ? 'Los geht’s' : index === steps.length ? 'Fertig' : 'Weiter'}
 					<Icon name="next" />
 				</button>
 			{/if}
