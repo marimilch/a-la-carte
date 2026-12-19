@@ -43,9 +43,7 @@
 		x: number;
 		y: number;
 		horizontal: boolean | null;
-		lastX: number;
-		lastT: number;
-		v: number;
+		samples: { x: number; t: number }[];
 	} | null = null;
 
 	const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,51 +82,76 @@
 		void changeWeek(target < start ? -1 : 1, target);
 	}
 
-	function onPointerDown(e: PointerEvent) {
-		swallowClick = false;
-		if (e.pointerType === 'mouse' || busy || !e.isPrimary) return;
-		drag = {
-			id: e.pointerId,
-			x: e.clientX,
-			y: e.clientY,
-			horizontal: null,
-			lastX: e.clientX,
-			lastT: e.timeStamp,
-			v: 0
-		};
-	}
+	/**
+	 * Touch events rather than pointer events: the direction is decided on the first moves, and
+	 * a horizontal gesture cancels scrolling itself, before iOS can claim it as a vertical scroll.
+	 */
+	function swipeable(node: HTMLElement) {
+		const find = (list: TouchList) =>
+			drag ? Array.from(list).find((t) => t.identifier === drag!.id) : undefined;
 
-	function onPointerMove(e: PointerEvent) {
-		if (!drag || e.pointerId !== drag.id) return;
-		const mx = e.clientX - drag.x;
-		const my = e.clientY - drag.y;
-		if (drag.horizontal === null) {
-			if (Math.hypot(mx, my) < 10) return;
-			drag.horizontal = Math.abs(mx) > Math.abs(my) * 1.2;
-			if (!drag.horizontal) {
-				drag = null; // vertical: leave it to normal scrolling
+		const onStart = (e: TouchEvent) => {
+			swallowClick = false;
+			if (busy || e.touches.length !== 1) {
+				if (drag?.horizontal) void slideTo(0);
+				drag = null;
 				return;
 			}
-			(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-		}
-		const dt = e.timeStamp - drag.lastT;
-		if (dt > 0) drag.v = (e.clientX - drag.lastX) / dt;
-		drag.lastX = e.clientX;
-		drag.lastT = e.timeStamp;
-		dx = mx;
-	}
+			const t = e.touches[0];
+			drag = {
+				id: t.identifier,
+				x: t.clientX,
+				y: t.clientY,
+				horizontal: null,
+				samples: [{ x: t.clientX, t: e.timeStamp }]
+			};
+		};
 
-	function onPointerUp(e: PointerEvent) {
-		if (!drag || e.pointerId !== drag.id) return;
-		const wasSwipe = drag.horizontal === true;
-		const v = drag.v;
-		drag = null;
-		if (!wasSwipe) return;
-		swallowClick = true;
-		const far = Math.abs(dx) > pane.clientWidth * 0.25;
-		const fast = Math.abs(v) > 0.4 && Math.sign(v) === Math.sign(dx);
-		if (e.type === 'pointerup' && (far || fast)) void shiftWeek(dx < 0 ? 1 : -1);
-		else void slideTo(0);
+		const onMove = (e: TouchEvent) => {
+			const t = find(e.changedTouches);
+			if (!drag || !t) return;
+			const mx = t.clientX - drag.x;
+			const my = t.clientY - drag.y;
+			if (drag.horizontal === null) {
+				if (Math.hypot(mx, my) < 5) return;
+				// up to 45° counts as a swipe; if iOS already scrolls, leave it alone
+				drag.horizontal = Math.abs(mx) >= Math.abs(my) && e.cancelable;
+				if (!drag.horizontal) {
+					drag = null;
+					return;
+				}
+			}
+			e.preventDefault();
+			drag.samples.push({ x: t.clientX, t: e.timeStamp });
+			while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
+			dx = mx;
+		};
+
+		const onEnd = (e: TouchEvent) => {
+			if (!drag || !find(e.changedTouches)) return;
+			const { horizontal, samples } = drag;
+			drag = null;
+			if (!horizontal) return;
+			swallowClick = true;
+			const first = samples[0];
+			const last = samples[samples.length - 1];
+			const v = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+			const far = Math.abs(dx) > pane.clientWidth * 0.2;
+			const fast = Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 20;
+			if (e.type === 'touchend' && (far || fast)) void shiftWeek(dx < 0 ? 1 : -1);
+			else void slideTo(0);
+		};
+
+		node.addEventListener('touchstart', onStart, { passive: true });
+		node.addEventListener('touchmove', onMove, { passive: false });
+		node.addEventListener('touchend', onEnd);
+		node.addEventListener('touchcancel', onEnd);
+		return () => {
+			node.removeEventListener('touchstart', onStart);
+			node.removeEventListener('touchmove', onMove);
+			node.removeEventListener('touchend', onEnd);
+			node.removeEventListener('touchcancel', onEnd);
+		};
 	}
 
 	function onClickCapture(e: MouseEvent) {
@@ -176,14 +199,7 @@
 	}
 </script>
 
-<main
-	class="page swipe-area"
-	onpointerdown={onPointerDown}
-	onpointermove={onPointerMove}
-	onpointerup={onPointerUp}
-	onpointercancel={onPointerUp}
-	onclickcapture={onClickCapture}
->
+<main class="page swipe-area" {@attach swipeable} onclickcapture={onClickCapture}>
 	<header class="topbar">
 		<button class="icon-btn" onclick={() => shiftWeek(-1)} aria-label="Vorherige Woche">
 			<Icon name="back" />
@@ -289,8 +305,6 @@
 	.swipe-area {
 		min-height: 100dvh;
 		overflow-x: clip;
-		/* vertical scrolling and pinch stay native; horizontal moves come to us */
-		touch-action: pan-y pinch-zoom;
 	}
 	.pane {
 		will-change: transform;
