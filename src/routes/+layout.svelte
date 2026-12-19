@@ -8,6 +8,7 @@
 	import { toast } from '#lib/toast.svelte.ts';
 	import Login from '#lib/components/Login.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import Timers from '#lib/components/Timers.svelte';
 
 	let { children }: LayoutProps = $props();
 
@@ -37,8 +38,12 @@
 	{#if !app.online}
 		<div class="offline">Offline: gespeicherte Kopie</div>
 	{/if}
-	{@render children()}
+	<!-- a timer alarm can open another recipe's cook mode: start that page fresh -->
+	{#key page.route.id === '/cook' ? page.url.searchParams.get('id') : null}
+		{@render children()}
+	{/key}
 	{#if page.route.id !== '/cook'}<TabBar />{/if}
+	<Timers />
 {/if}
 
 {#if toast.message}
