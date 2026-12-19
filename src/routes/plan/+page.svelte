@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { addDays, dayLabel, isoDay, weekDays, weekStart } from '#lib/dates.ts';
 	import { addRecipesToList } from '#lib/shopping.ts';
@@ -29,6 +30,113 @@
 		if (isoDay(start) === isoDay(addDays(weekStart(new Date()), -7))) return 'Letzte Woche';
 		return `Woche ab ${start.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
 	});
+
+	// Swiping between weeks: the pane follows the finger, then slides out and the new week slides in.
+	const SLIDE_MS = 240;
+	let pane: HTMLElement;
+	let dx = $state(0);
+	let sliding = $state(false);
+	let busy = false;
+	let swallowClick = false;
+	let drag: {
+		id: number;
+		x: number;
+		y: number;
+		horizontal: boolean | null;
+		lastX: number;
+		lastT: number;
+		v: number;
+	} | null = null;
+
+	const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+	async function slideTo(x: number) {
+		sliding = true;
+		dx = x;
+		await wait(SLIDE_MS);
+		sliding = false;
+	}
+
+	/** Slides the current week out towards -dir and the target week in. dir 1 = later, -1 = earlier. */
+	async function changeWeek(dir: 1 | -1, target: Date) {
+		if (busy) return;
+		if (reducedMotion()) {
+			dx = 0;
+			start = target;
+			return;
+		}
+		busy = true;
+		const width = pane.clientWidth;
+		await slideTo(-dir * width);
+		start = target;
+		dx = dir * width;
+		await tick();
+		void pane.offsetWidth; // commit the off-screen position before animating back in
+		await slideTo(0);
+		busy = false;
+	}
+
+	const shiftWeek = (dir: 1 | -1) => changeWeek(dir, addDays(start, 7 * dir));
+
+	function backToThisWeek() {
+		const target = weekStart(new Date());
+		void changeWeek(target < start ? -1 : 1, target);
+	}
+
+	function onPointerDown(e: PointerEvent) {
+		swallowClick = false;
+		if (e.pointerType === 'mouse' || busy || !e.isPrimary) return;
+		drag = {
+			id: e.pointerId,
+			x: e.clientX,
+			y: e.clientY,
+			horizontal: null,
+			lastX: e.clientX,
+			lastT: e.timeStamp,
+			v: 0
+		};
+	}
+
+	function onPointerMove(e: PointerEvent) {
+		if (!drag || e.pointerId !== drag.id) return;
+		const mx = e.clientX - drag.x;
+		const my = e.clientY - drag.y;
+		if (drag.horizontal === null) {
+			if (Math.hypot(mx, my) < 10) return;
+			drag.horizontal = Math.abs(mx) > Math.abs(my) * 1.2;
+			if (!drag.horizontal) {
+				drag = null; // vertical: leave it to normal scrolling
+				return;
+			}
+			(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		}
+		const dt = e.timeStamp - drag.lastT;
+		if (dt > 0) drag.v = (e.clientX - drag.lastX) / dt;
+		drag.lastX = e.clientX;
+		drag.lastT = e.timeStamp;
+		dx = mx;
+	}
+
+	function onPointerUp(e: PointerEvent) {
+		if (!drag || e.pointerId !== drag.id) return;
+		const wasSwipe = drag.horizontal === true;
+		const v = drag.v;
+		drag = null;
+		if (!wasSwipe) return;
+		swallowClick = true;
+		const far = Math.abs(dx) > pane.clientWidth * 0.25;
+		const fast = Math.abs(v) > 0.4 && Math.sign(v) === Math.sign(dx);
+		if (e.type === 'pointerup' && (far || fast)) void shiftWeek(dx < 0 ? 1 : -1);
+		else void slideTo(0);
+	}
+
+	function onClickCapture(e: MouseEvent) {
+		if (!swallowClick) return;
+		swallowClick = false;
+		e.preventDefault();
+		e.stopPropagation();
+	}
 
 	let pickerDay = $state<string | null>(null);
 	let pickerOpen = $state(false);
@@ -68,90 +176,98 @@
 	}
 </script>
 
-<main class="page">
+<main
+	class="page swipe-area"
+	onpointerdown={onPointerDown}
+	onpointermove={onPointerMove}
+	onpointerup={onPointerUp}
+	onpointercancel={onPointerUp}
+	onclickcapture={onClickCapture}
+>
 	<header class="topbar">
-		<button
-			class="icon-btn"
-			onclick={() => (start = addDays(start, -7))}
-			aria-label="Vorherige Woche"
-		>
+		<button class="icon-btn" onclick={() => shiftWeek(-1)} aria-label="Vorherige Woche">
 			<Icon name="back" />
 		</button>
 		<h1 class="week">{weekTitle}</h1>
-		<button class="icon-btn" onclick={() => (start = addDays(start, 7))} aria-label="Nächste Woche">
+		<button class="icon-btn" onclick={() => shiftWeek(1)} aria-label="Nächste Woche">
 			<Icon name="next" />
 		</button>
 	</header>
 
 	{#if !isThisWeek}
-		<button class="btn ghost today" onclick={() => (start = weekStart(new Date()))}>
-			Zurück zu dieser Woche
-		</button>
+		<button class="btn ghost today" onclick={backToThisWeek}> Zurück zu dieser Woche </button>
 	{/if}
 
-	<ol class="days">
-		{#each days as day (day)}
-			{const entries = $derived(entriesFor(day))}
-			<li class={{ today: day === today, past: day < today }}>
-				<div class="day-head">
-					<h2>
-						{dayLabel(day, 'short')}{#if day === today}<span class="badge">heute</span>{/if}
-					</h2>
-					<button class="btn ghost add" onclick={() => openPicker(day)}>
-						<Icon name="plus" size={18} /> Hinzufügen
-					</button>
-				</div>
-				{#each entries as entry (entry.id)}
-					{const r = $derived(recipeById(entry.recipe_id))}
-					{#if r}
-						{const img = $derived(imageUrl(r.image_path))}
-						<div class="meal card">
-							<a class="meal-link" href={resolve(`/recipe?id=${r.id}`)}>
-								<span class="thumb" style:background-image={img ? `url("${img}")` : null}>
-									{#if !img}{r.title[0]}{/if}
-								</span>
-								<span class="meal-title">{r.title}</span>
-							</a>
-							<div class="meal-tools">
-								<button
-									class="mini"
-									onclick={() => changeServings(entry, -1)}
-									aria-label="Weniger Portionen"
-								>
-									<Icon name="minus" size={14} />
-								</button>
-								<span class="servings" title="Portionen">
-									<Icon name="users" size={14} />
-									{entry.servings}
-								</span>
-								<button
-									class="mini"
-									onclick={() => changeServings(entry, 1)}
-									aria-label="Mehr Portionen"
-								>
-									<Icon name="plus" size={14} />
-								</button>
-								<button
-									class="mini"
-									onclick={() => attempt(() => removeFromPlan(entry))}
-									aria-label="Aus dem Plan entfernen"
-								>
-									<Icon name="x" size={14} />
-								</button>
+	<div
+		class="pane"
+		bind:this={pane}
+		style:transform={dx ? `translateX(${dx}px)` : null}
+		style:transition={sliding ? `transform ${SLIDE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)` : null}
+	>
+		<ol class="days">
+			{#each days as day (day)}
+				{const entries = $derived(entriesFor(day))}
+				<li class={{ today: day === today, past: day < today }}>
+					<div class="day-head">
+						<h2>
+							{dayLabel(day, 'short')}{#if day === today}<span class="badge">heute</span>{/if}
+						</h2>
+						<button class="btn ghost add" onclick={() => openPicker(day)}>
+							<Icon name="plus" size={18} /> Hinzufügen
+						</button>
+					</div>
+					{#each entries as entry (entry.id)}
+						{const r = $derived(recipeById(entry.recipe_id))}
+						{#if r}
+							{const img = $derived(imageUrl(r.image_path))}
+							<div class="meal card">
+								<a class="meal-link" href={resolve(`/recipe?id=${r.id}`)}>
+									<span class="thumb" style:background-image={img ? `url("${img}")` : null}>
+										{#if !img}{r.title[0]}{/if}
+									</span>
+									<span class="meal-title">{r.title}</span>
+								</a>
+								<div class="meal-tools">
+									<button
+										class="mini"
+										onclick={() => changeServings(entry, -1)}
+										aria-label="Weniger Portionen"
+									>
+										<Icon name="minus" size={14} />
+									</button>
+									<span class="servings" title="Portionen">
+										<Icon name="users" size={14} />
+										{entry.servings}
+									</span>
+									<button
+										class="mini"
+										onclick={() => changeServings(entry, 1)}
+										aria-label="Mehr Portionen"
+									>
+										<Icon name="plus" size={14} />
+									</button>
+									<button
+										class="mini"
+										onclick={() => attempt(() => removeFromPlan(entry))}
+										aria-label="Aus dem Plan entfernen"
+									>
+										<Icon name="x" size={14} />
+									</button>
+								</div>
 							</div>
-						</div>
-					{/if}
-				{/each}
-			</li>
-		{/each}
-	</ol>
+						{/if}
+					{/each}
+				</li>
+			{/each}
+		</ol>
 
-	{#if weekEntries.length}
-		<button class="btn block" onclick={shopWeek}>
-			<Icon name="cart" size={20} />
-			{isThisWeek ? 'Restliche Woche auf die Einkaufsliste' : 'Diese Woche auf die Einkaufsliste'}
-		</button>
-	{/if}
+		{#if weekEntries.length}
+			<button class="btn block" onclick={shopWeek}>
+				<Icon name="cart" size={20} />
+				{isThisWeek ? 'Restliche Woche auf die Einkaufsliste' : 'Diese Woche auf die Einkaufsliste'}
+			</button>
+		{/if}
+	</div>
 </main>
 
 <Sheet bind:open={pickerOpen} title={pickerDay ? `${dayLabel(pickerDay)}: Was gibt’s?` : ''}>
@@ -170,6 +286,15 @@
 </Sheet>
 
 <style>
+	.swipe-area {
+		min-height: 100dvh;
+		overflow-x: clip;
+		/* vertical scrolling and pinch stay native; horizontal moves come to us */
+		touch-action: pan-y pinch-zoom;
+	}
+	.pane {
+		will-change: transform;
+	}
 	.week {
 		flex: 1;
 		text-align: center;
