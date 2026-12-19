@@ -2,23 +2,69 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { parseNote } from '#lib/importNote.ts';
+	import { captionToNote, fetchTiktok, tiktokLink, type TiktokVideo } from '#lib/importTiktok.ts';
 	import Icon from '#lib/components/Icon.svelte';
 
 	let text = $state('');
-	const preview = $derived(text.trim() ? parseNote(text) : null);
+	let tiktok = $state<TiktokVideo | null>(null);
+	let loading = $state(false);
+	let error = $state('');
 
-	async function pasteFromClipboard() {
+	const link = $derived(tiktokLink(text));
+	const preview = $derived(text.trim() && !link ? parseNote(text) : null);
+
+	// A pasted TikTok link is swapped for the video's caption.
+	$effect(() => {
+		if (link) void loadTiktok(link);
+	});
+
+	async function loadTiktok(url: string) {
+		loading = true;
+		error = '';
 		try {
-			text = await navigator.clipboard.readText();
-		} catch {
-			/* permission denied: they can paste into the box */
+			const video = await fetchTiktok(url);
+			if (tiktokLink(text) !== url) return; // they changed the text meanwhile
+			tiktok = video;
+			text = captionToNote(video.caption);
+			if (!text.trim())
+				error = 'In der Beschreibung steht nichts. Das Rezept gibt es wohl nur im Video.';
+		} catch (e) {
+			error = (e as Error).message;
+		} finally {
+			loading = false;
 		}
 	}
 
 	async function next() {
-		if (!preview) return;
-		sessionStorage.setItem('alc:import', JSON.stringify(preview));
+		const fallback = tiktok?.author ? `TikTok von @${tiktok.author}` : 'TikTok-Rezept';
+		const draft = preview ?? (tiktok ? parseNote(fallback) : null);
+		if (!draft) return;
+		sessionStorage.setItem(
+			'alc:import',
+			JSON.stringify(
+				tiktok
+					? {
+							...draft,
+							source_url: tiktok.url,
+							tags: ['tiktok'],
+							cover_url: tiktok.cover,
+							via: 'tiktok'
+						}
+					: draft
+			)
+		);
 		await goto(resolve('/edit?import=1'));
+	}
+
+	async function pasteFromClipboard() {
+		try {
+			const pasted = await navigator.clipboard.readText();
+			tiktok = null;
+			error = '';
+			text = pasted;
+		} catch {
+			/* permission denied: they can paste into the box */
+		}
 	}
 </script>
 
@@ -34,6 +80,9 @@
 			<b>Kopieren</b>.
 		</li>
 		<li>Hierher zurückkommen und unten einfügen.</li>
+		<li>
+			Von <b>TikTok</b>: beim Video auf <b>Teilen → Link kopieren</b> tippen und den Link hier einfügen.
+		</li>
 		<li>Ergebnis prüfen und speichern. Dann das nächste.</li>
 	</ol>
 
@@ -41,11 +90,36 @@
 		<Icon name="paste" size={20} /> Aus Zwischenablage einfügen
 	</button>
 
-	<textarea rows="10" bind:value={text} placeholder="… oder hier einfügen"></textarea>
+	<textarea
+		rows="10"
+		bind:value={text}
+		placeholder="… oder hier einfügen"
+		oninput={() => {
+			if (!text.trim()) tiktok = null;
+			error = '';
+		}}></textarea>
+
+	{#if loading}
+		<p class="muted">TikTok wird geladen …</p>
+	{/if}
+	{#if error}
+		<p class="warn">{error}</p>
+		{#if tiktok && !preview}
+			<button class="btn secondary block" onclick={next}>
+				Trotzdem anlegen (mit Link und Bild)
+			</button>
+		{/if}
+	{/if}
 
 	{#if preview}
 		<div class="card preview">
+			{#if tiktok?.cover}
+				<img class="cover" src={tiktok.cover} alt="" />
+			{/if}
 			<h3>{preview.title}</h3>
+			{#if tiktok}
+				<p class="muted">Von TikTok{tiktok.author ? ` · @${tiktok.author}` : ''}</p>
+			{/if}
 			<p class="muted">
 				{preview.ingredients.length} Zutaten · {preview.steps.length} Schritte · {preview.servings} Portionen
 			</p>
@@ -83,5 +157,13 @@
 	}
 	.warn {
 		color: var(--danger);
+	}
+	.cover {
+		float: right;
+		width: 3.5rem;
+		height: 5rem;
+		object-fit: cover;
+		border-radius: 8px;
+		margin-left: 0.8rem;
 	}
 </style>

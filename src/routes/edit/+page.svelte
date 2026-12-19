@@ -12,7 +12,7 @@
 	const existing = recipeById(id);
 	const imported = page.url.searchParams.has('import')
 		? (JSON.parse(sessionStorage.getItem('alc:import') ?? 'null') as
-				(RecipeDraft & { extraNotes: string }) | null)
+				(RecipeDraft & { extraNotes: string; cover_url?: string | null; via?: 'tiktok' }) | null)
 		: null;
 	const start = existing ?? imported;
 
@@ -27,6 +27,9 @@
 	let sourceUrl = $state(start?.source_url ?? '');
 	let imagePath = $state<string | null>(start?.image_path ?? null);
 	let extraNotes = $state(imported?.extraNotes ?? '');
+	// TikTok thumbnail: shown straight from TikTok, only uploaded when the recipe is saved
+	let pendingCover = $state<string | null>(imported?.cover_url ?? null);
+	const photoUrl = $derived(imagePath ? imageUrl(imagePath) : pendingCover);
 
 	let uploading = $state(false);
 	let saving = $state(false);
@@ -41,6 +44,21 @@
 		if (path) {
 			uploadedThisSession.push(path);
 			imagePath = path;
+			pendingCover = null;
+		}
+	}
+
+	async function uploadCover(url: string): Promise<string | null> {
+		try {
+			const res = await fetch(url);
+			if (!res.ok) throw new Error(String(res.status));
+			const blob = await res.blob();
+			const path = await uploadImage(new File([blob], 'cover', { type: blob.type }));
+			uploadedThisSession.push(path);
+			return path;
+		} catch {
+			notify('Das TikTok-Bild ließ sich nicht übernehmen', true);
+			return null;
 		}
 	}
 
@@ -55,6 +73,10 @@
 		e.preventDefault();
 		if (!title.trim()) return notify('Bitte zuerst einen Namen eingeben', true);
 		saving = true;
+		if (!imagePath && pendingCover) {
+			imagePath = await uploadCover(pendingCover);
+			pendingCover = null;
+		}
 		const draft: RecipeDraft = {
 			title: title.trim(),
 			description: description.trim(),
@@ -122,28 +144,32 @@
 
 	{#if imported}
 		<p class="card notice">
-			Aus deiner Notiz importiert. Prüf kurz, ob Zutaten und Schritte im richtigen Feld gelandet
-			sind, und speichere dann.
+			{imported.via === 'tiktok' ? 'Von TikTok' : 'Aus deiner Notiz'} importiert. Prüf kurz, ob Zutaten
+			und Schritte im richtigen Feld gelandet sind, und speichere dann.
 		</p>
 	{/if}
 
 	<form id="recipe-form" onsubmit={save}>
-		<label
-			class="photo"
-			style:background-image={imagePath ? `url("${imageUrl(imagePath)}")` : null}
-		>
+		<label class="photo" style:background-image={photoUrl ? `url("${photoUrl}")` : null}>
 			<input type="file" accept="image/*" onchange={pickPhoto} class="sr-only" />
 			{#if uploading}
 				<span class="photo-label">Wird hochgeladen …</span>
 			{:else}
 				<span class="photo-label">
 					<Icon name="camera" size={20} />
-					{imagePath ? 'Foto ändern' : 'Foto hinzufügen'}
+					{photoUrl ? 'Foto ändern' : 'Foto hinzufügen'}
 				</span>
 			{/if}
 		</label>
-		{#if imagePath}
-			<button type="button" class="btn ghost remove-photo" onclick={() => (imagePath = null)}>
+		{#if photoUrl}
+			<button
+				type="button"
+				class="btn ghost remove-photo"
+				onclick={() => {
+					imagePath = null;
+					pendingCover = null;
+				}}
+			>
 				Foto entfernen
 			</button>
 		{/if}

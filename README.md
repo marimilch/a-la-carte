@@ -13,7 +13,7 @@ An installable web app (PWA) that works offline and syncs between our phones.
 - **Notes** per recipe ("more garlic next time"), dated and signed
 - **Weekly planner**: put recipes on days, with servings per meal
 - **Shopping list**: built from a recipe or the week's plan, duplicates combined, synced live
-- **Import**: paste a recipe from Apple Notes (or anywhere) and check the result
+- **Import**: paste a recipe from Apple Notes (or anywhere), or a TikTok link (the caption is read), and check the result
 - Works offline: the app and your last-synced data are kept on the phone
 
 ## Stack
@@ -43,3 +43,15 @@ Pushing to `main` deploys via GitHub Actions.
 5. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
 
 Only addresses in `members` can see or change anything, enforced by row-level security in the database.
+
+## TikTok import (Edge Function)
+
+The browser can't read TikTok pages, so `supabase/functions/tiktok` fetches a video's caption.
+Only signed-in members can call it. Deploy it once (and again after changing it):
+
+```sh
+npx supabase login
+npx supabase functions deploy tiktok --project-ref xxinbjlogwxvqjlfhtlo --no-verify-jwt --use-api
+```
+
+`--no-verify-jwt` is fine: the function checks the caller itself via `public.is_member()`.
