@@ -31,135 +31,64 @@
 		return `Woche ab ${start.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
 	});
 
-	// Swiping between weeks: the pane follows the finger, then slides out and the new week slides in.
-	const SLIDE_MS = 240;
-	let pane: HTMLElement;
-	let dx = $state(0);
-	let sliding = $state(false);
-	let busy = false;
-	let swallowClick = false;
-	let drag: {
-		id: number;
-		x: number;
-		y: number;
-		horizontal: boolean | null;
-		samples: { x: number; t: number }[];
-	} | null = null;
+	/**
+	 * Swiping between weeks is a native horizontal scroller with scroll snap: previous, current and
+	 * next week side by side, so iOS's own direction lock decides between swipe and vertical scroll.
+	 * Once it settles on a neighbour, `start` moves by a week and the scroller jumps back to the middle.
+	 */
+	const weeks = $derived([addDays(start, -7), start, addDays(start, 7)]);
+	let scroller: HTMLElement;
+	let height = $state<number>();
 
 	const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	const center = () => scroller.scrollTo({ left: scroller.clientWidth, behavior: 'instant' });
 
-	async function slideTo(x: number) {
-		sliding = true;
-		dx = x;
-		await wait(SLIDE_MS);
-		sliding = false;
+	async function settle() {
+		const w = scroller.clientWidth;
+		const i = Math.round(scroller.scrollLeft / w);
+		if (i === 1 || Math.abs(scroller.scrollLeft - i * w) > 2) return;
+		start = addDays(start, i === 0 ? -7 : 7);
+		await tick();
+		center();
 	}
 
-	/** Slides the current week out towards -dir and the target week in. dir 1 = later, -1 = earlier. */
-	async function changeWeek(dir: 1 | -1, target: Date) {
-		if (busy) return;
+	function swipeable(node: HTMLElement) {
+		center();
+		let timer: ReturnType<typeof setTimeout>;
+		// scrollend where available; otherwise wait for scroll events to go quiet
+		const native = 'onscrollend' in window;
+		const onScroll = () => {
+			clearTimeout(timer);
+			timer = setTimeout(settle, 150);
+		};
+		const onResize = () => center();
+		node.addEventListener(native ? 'scrollend' : 'scroll', native ? settle : onScroll);
+		window.addEventListener('resize', onResize);
+		return () => {
+			clearTimeout(timer);
+			node.removeEventListener(native ? 'scrollend' : 'scroll', native ? settle : onScroll);
+			window.removeEventListener('resize', onResize);
+		};
+	}
+
+	/** The scroller takes the current week's height, so a longer neighbour leaves no gap below. */
+	function measure(node: HTMLElement) {
+		const ro = new ResizeObserver(() => (height = node.offsetHeight));
+		ro.observe(node);
+		return () => ro.disconnect();
+	}
+
+	function shiftWeek(dir: 1 | -1) {
 		if (reducedMotion()) {
-			dx = 0;
-			start = target;
+			start = addDays(start, 7 * dir);
 			return;
 		}
-		busy = true;
-		const width = pane.clientWidth;
-		await slideTo(-dir * width);
-		start = target;
-		dx = dir * width;
-		await tick();
-		void pane.offsetWidth; // commit the off-screen position before animating back in
-		await slideTo(0);
-		busy = false;
+		const w = scroller.clientWidth;
+		const i = Math.min(2, Math.max(0, Math.round(scroller.scrollLeft / w) + dir));
+		scroller.scrollTo({ left: i * w, behavior: 'smooth' });
 	}
 
-	const shiftWeek = (dir: 1 | -1) => changeWeek(dir, addDays(start, 7 * dir));
-
-	function backToThisWeek() {
-		const target = weekStart(new Date());
-		void changeWeek(target < start ? -1 : 1, target);
-	}
-
-	/**
-	 * Touch events rather than pointer events: the direction is decided on the first moves, and
-	 * a horizontal gesture cancels scrolling itself, before iOS can claim it as a vertical scroll.
-	 */
-	function swipeable(node: HTMLElement) {
-		const find = (list: TouchList) =>
-			drag ? Array.from(list).find((t) => t.identifier === drag!.id) : undefined;
-
-		const onStart = (e: TouchEvent) => {
-			swallowClick = false;
-			if (busy || e.touches.length !== 1) {
-				if (drag?.horizontal) void slideTo(0);
-				drag = null;
-				return;
-			}
-			const t = e.touches[0];
-			drag = {
-				id: t.identifier,
-				x: t.clientX,
-				y: t.clientY,
-				horizontal: null,
-				samples: [{ x: t.clientX, t: e.timeStamp }]
-			};
-		};
-
-		const onMove = (e: TouchEvent) => {
-			const t = find(e.changedTouches);
-			if (!drag || !t) return;
-			const mx = t.clientX - drag.x;
-			const my = t.clientY - drag.y;
-			if (drag.horizontal === null) {
-				if (Math.hypot(mx, my) < 5) return;
-				// up to 45° counts as a swipe; if iOS already scrolls, leave it alone
-				drag.horizontal = Math.abs(mx) >= Math.abs(my) && e.cancelable;
-				if (!drag.horizontal) {
-					drag = null;
-					return;
-				}
-			}
-			e.preventDefault();
-			drag.samples.push({ x: t.clientX, t: e.timeStamp });
-			while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
-			dx = mx;
-		};
-
-		const onEnd = (e: TouchEvent) => {
-			if (!drag || !find(e.changedTouches)) return;
-			const { horizontal, samples } = drag;
-			drag = null;
-			if (!horizontal) return;
-			swallowClick = true;
-			const first = samples[0];
-			const last = samples[samples.length - 1];
-			const v = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
-			const far = Math.abs(dx) > pane.clientWidth * 0.2;
-			const fast = Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 20;
-			if (e.type === 'touchend' && (far || fast)) void shiftWeek(dx < 0 ? 1 : -1);
-			else void slideTo(0);
-		};
-
-		node.addEventListener('touchstart', onStart, { passive: true });
-		node.addEventListener('touchmove', onMove, { passive: false });
-		node.addEventListener('touchend', onEnd);
-		node.addEventListener('touchcancel', onEnd);
-		return () => {
-			node.removeEventListener('touchstart', onStart);
-			node.removeEventListener('touchmove', onMove);
-			node.removeEventListener('touchend', onEnd);
-			node.removeEventListener('touchcancel', onEnd);
-		};
-	}
-
-	function onClickCapture(e: MouseEvent) {
-		if (!swallowClick) return;
-		swallowClick = false;
-		e.preventDefault();
-		e.stopPropagation();
-	}
+	const backToThisWeek = () => (start = weekStart(new Date()));
 
 	let pickerDay = $state<string | null>(null);
 	let pickerOpen = $state(false);
@@ -199,7 +128,7 @@
 	}
 </script>
 
-<main class="page swipe-area" {@attach swipeable} onclickcapture={onClickCapture}>
+<main class="page">
 	<header class="topbar">
 		<button class="icon-btn" onclick={() => shiftWeek(-1)} aria-label="Vorherige Woche">
 			<Icon name="back" />
@@ -215,75 +144,79 @@
 	{/if}
 
 	<div
-		class="pane"
-		bind:this={pane}
-		style:transform={dx ? `translateX(${dx}px)` : null}
-		style:transition={sliding ? `transform ${SLIDE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)` : null}
+		class="weeks"
+		bind:this={scroller}
+		{@attach swipeable}
+		style:height={height ? `${height}px` : null}
 	>
-		<ol class="days">
-			{#each days as day (day)}
-				{const entries = $derived(entriesFor(day))}
-				<li class={{ today: day === today, past: day < today }}>
-					<div class="day-head">
-						<h2>
-							{dayLabel(day, 'short')}{#if day === today}<span class="badge">heute</span>{/if}
-						</h2>
-						<button class="btn ghost add" onclick={() => openPicker(day)}>
-							<Icon name="plus" size={18} /> Hinzufügen
-						</button>
-					</div>
-					{#each entries as entry (entry.id)}
-						{const r = $derived(recipeById(entry.recipe_id))}
-						{#if r}
-							{const img = $derived(imageUrl(r.image_path))}
-							<div class="meal card">
-								<a class="meal-link" href={resolve(`/recipe?id=${r.id}`)}>
-									<span class="thumb" style:background-image={img ? `url("${img}")` : null}>
-										{#if !img}{r.title[0]}{/if}
-									</span>
-									<span class="meal-title">{r.title}</span>
-								</a>
-								<div class="meal-tools">
-									<button
-										class="mini"
-										onclick={() => changeServings(entry, -1)}
-										aria-label="Weniger Portionen"
-									>
-										<Icon name="minus" size={14} />
-									</button>
-									<span class="servings" title="Portionen">
-										<Icon name="users" size={14} />
-										{entry.servings}
-									</span>
-									<button
-										class="mini"
-										onclick={() => changeServings(entry, 1)}
-										aria-label="Mehr Portionen"
-									>
-										<Icon name="plus" size={14} />
-									</button>
-									<button
-										class="mini"
-										onclick={() => attempt(() => removeFromPlan(entry))}
-										aria-label="Aus dem Plan entfernen"
-									>
-										<Icon name="x" size={14} />
-									</button>
-								</div>
+		{#each weeks as week, i (isoDay(week))}
+			<section class="week-panel" inert={i !== 1} {@attach i === 1 && measure}>
+				<ol class="days">
+					{#each weekDays(week) as day (day)}
+						{const entries = $derived(entriesFor(day))}
+						<li class={{ today: day === today, past: day < today }}>
+							<div class="day-head">
+								<h2>
+									{dayLabel(day, 'short')}{#if day === today}<span class="badge">heute</span>{/if}
+								</h2>
+								<button class="btn ghost add" onclick={() => openPicker(day)}>
+									<Icon name="plus" size={18} /> Hinzufügen
+								</button>
 							</div>
-						{/if}
+							{#each entries as entry (entry.id)}
+								{const r = $derived(recipeById(entry.recipe_id))}
+								{#if r}
+									{const img = $derived(imageUrl(r.image_path))}
+									<div class="meal card">
+										<a class="meal-link" href={resolve(`/recipe?id=${r.id}`)}>
+											<span class="thumb" style:background-image={img ? `url("${img}")` : null}>
+												{#if !img}{r.title[0]}{/if}
+											</span>
+											<span class="meal-title">{r.title}</span>
+										</a>
+										<div class="meal-tools">
+											<button
+												class="mini"
+												onclick={() => changeServings(entry, -1)}
+												aria-label="Weniger Portionen"
+											>
+												<Icon name="minus" size={14} />
+											</button>
+											<span class="servings" title="Portionen">
+												<Icon name="users" size={14} />
+												{entry.servings}
+											</span>
+											<button
+												class="mini"
+												onclick={() => changeServings(entry, 1)}
+												aria-label="Mehr Portionen"
+											>
+												<Icon name="plus" size={14} />
+											</button>
+											<button
+												class="mini"
+												onclick={() => attempt(() => removeFromPlan(entry))}
+												aria-label="Aus dem Plan entfernen"
+											>
+												<Icon name="x" size={14} />
+											</button>
+										</div>
+									</div>
+								{/if}
+							{/each}
+						</li>
 					{/each}
-				</li>
-			{/each}
-		</ol>
-
-		{#if weekEntries.length}
-			<button class="btn block" onclick={shopWeek}>
-				<Icon name="cart" size={20} />
-				{isThisWeek ? 'Restliche Woche auf die Einkaufsliste' : 'Diese Woche auf die Einkaufsliste'}
-			</button>
-		{/if}
+				</ol>
+			</section>
+		{/each}
 	</div>
+
+	{#if weekEntries.length}
+		<button class="btn block" onclick={shopWeek}>
+			<Icon name="cart" size={20} />
+			{isThisWeek ? 'Restliche Woche auf die Einkaufsliste' : 'Diese Woche auf die Einkaufsliste'}
+		</button>
+	{/if}
 </main>
 
 <Sheet bind:open={pickerOpen} title={pickerDay ? `${dayLabel(pickerDay)}: Was gibt’s?` : ''}>
@@ -302,12 +235,26 @@
 </Sheet>
 
 <style>
-	.swipe-area {
-		min-height: 100dvh;
-		overflow-x: clip;
+	.weeks {
+		display: flex;
+		align-items: flex-start;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scroll-snap-type: x mandatory;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+		/* bleed to the screen edges so the neighbouring week slides in from there */
+		margin-inline: -1.1rem;
 	}
-	.pane {
-		will-change: transform;
+	.weeks::-webkit-scrollbar {
+		display: none;
+	}
+	.week-panel {
+		flex: 0 0 100%;
+		box-sizing: border-box;
+		padding-inline: 1.1rem;
+		scroll-snap-align: start;
+		scroll-snap-stop: always;
 	}
 	.week {
 		flex: 1;
